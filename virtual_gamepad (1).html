@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="fr" class="h-full bg-slate-950 text-slate-100 select-none">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Manette Virtuelle Bluetooth / RF Bridge - PS2 / PS3 / PS4 / Xbox 360</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        psBlue: '#00439c',
+                        psNeon: '#0070d1',
+                        psGlow: '#00f0ff',
+                        xboxGreen: '#107c10',
+                        xboxNeon: '#20e020',
+                        xboxA: '#107c10',
+                        xboxB: '#d83b01',
+                        xboxX: '#0078d7',
+                        xboxY: '#ff8c00',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Desactiver le défilement et les gestes natifs de navigation mobile */
+        html, body {
+            touch-action: none;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        /* Glassmorphism background */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .glass-button {
+            background: rgba(30, 41, 59, 0.6);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            transition: all 0.1s ease;
+        }
+
+        .glass-button:active, .glass-button.active {
+            background: rgba(0, 112, 209, 0.4);
+            border-color: #00f0ff;
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.5);
+            transform: scale(0.95);
+        }
+
+        /* Effet néon pour boutons PlayStation */
+        .btn-ps-triangle { color: #2fe69b; text-shadow: 0 0 8px rgba(47, 230, 155, 0.6); }
+        .btn-ps-circle { color: #f36468; text-shadow: 0 0 8px rgba(243, 100, 104, 0.6); }
+        .btn-ps-cross { color: #5db9ff; text-shadow: 0 0 8px rgba(93, 185, 255, 0.6); }
+        .btn-ps-square { color: #d094ea; text-shadow: 0 0 8px rgba(208, 148, 234, 0.6); }
+
+        .btn-ps-triangle:active, .btn-ps-triangle.active { background: rgba(47, 230, 155, 0.25) !important; border-color: #2fe69b !important; }
+        .btn-ps-circle:active, .btn-ps-circle.active { background: rgba(243, 100, 104, 0.25) !important; border-color: #f36468 !important; }
+        .btn-ps-cross:active, .btn-ps-cross.active { background: rgba(93, 185, 255, 0.25) !important; border-color: #5db9ff !important; }
+        .btn-ps-square:active, .btn-ps-square.active { background: rgba(208, 148, 234, 0.25) !important; border-color: #d094ea !important; }
+
+        /* Couleurs et styles Xbox 360 */
+        .btn-xbox-a { color: #20e020; border-color: rgba(32, 224, 32, 0.4); text-shadow: 0 0 10px rgba(32, 224, 32, 0.8); }
+        .btn-xbox-b { color: #ff4d4d; border-color: rgba(255, 77, 77, 0.4); text-shadow: 0 0 10px rgba(255, 77, 77, 0.8); }
+        .btn-xbox-x { color: #3399ff; border-color: rgba(51, 153, 255, 0.4); text-shadow: 0 0 10px rgba(51, 153, 255, 0.8); }
+        .btn-xbox-y { color: #ffcc00; border-color: rgba(255, 204, 0, 0.4); text-shadow: 0 0 10px rgba(255, 204, 0, 0.8); }
+
+        .btn-xbox-a:active, .btn-xbox-a.active { background: rgba(32, 224, 32, 0.3) !important; border-color: #20e020 !important; box-shadow: 0 0 15px rgba(32, 224, 32, 0.6); }
+        .btn-xbox-b:active, .btn-xbox-b.active { background: rgba(255, 77, 77, 0.3) !important; border-color: #ff4d4d !important; box-shadow: 0 0 15px rgba(255, 77, 77, 0.6); }
+        .btn-xbox-x:active, .btn-xbox-x.active { background: rgba(51, 153, 255, 0.3) !important; border-color: #3399ff !important; box-shadow: 0 0 15px rgba(51, 153, 255, 0.6); }
+        .btn-xbox-y:active, .btn-xbox-y.active { background: rgba(255, 204, 0, 0.3) !important; border-color: #ffcc00 !important; box-shadow: 0 0 15px rgba(255, 204, 0, 0.6); }
+
+        /* Xbox Guide Ring Effect */
+        .xbox-guide-ring {
+            border: 2px solid #20e020;
+            box-shadow: 0 0 12px rgba(32, 224, 32, 0.6);
+        }
+
+        /* Joysticks Analogiques */
+        .joystick-base {
+            background: radial-gradient(circle, rgba(30, 41, 59, 0.8) 0%, rgba(15, 23, 42, 0.95) 100%);
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.8);
+        }
+
+        .joystick-thumb {
+            background: radial-gradient(circle, rgba(51, 65, 85, 1) 0%, rgba(30, 41, 59, 1) 100%);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5), inset 0 2px 4px rgba(255, 255, 255, 0.2);
+            transition: transform 0.05s linear;
+        }
+
+        /* Dynamic Grid Theme Overlay */
+        .bg-grid {
+            background-size: 30px 30px;
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+        }
+    </style>
+</head>
+<body class="h-full flex flex-col justify-between bg-slate-950 text-slate-100 bg-grid relative antialiased">
+
+    <!-- Ambient Glowing Orbs Background -->
+    <div id="ambientOrb1" class="absolute top-1/4 left-1/4 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none transition-all duration-500"></div>
+    <div id="ambientOrb2" class="absolute bottom-1/4 right-1/4 w-96 h-96 bg-purple-600/10 rounded-full blur-3xl pointer-events-none transition-all duration-500"></div>
+
+    <!-- HEADER / CONTROL BAR -->
+    <header class="w-full glass-panel z-20 px-3 py-2 flex items-center justify-between border-b border-slate-800 shrink-0">
+        <!-- Console Profile Selector -->
+        <div class="flex items-center space-x-2">
+            <i id="consoleIcon" class="fa-solid fa-gamepad text-psNeon text-lg transition-colors"></i>
+            <select id="consoleSelect" class="bg-slate-900/90 text-xs font-bold text-slate-200 border border-slate-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-psNeon">
+                <option value="XBOX360">Xbox 360 (ESP32 RF Bridge 2.4GHz)</option>
+                <option value="PS4">PlayStation 4 (BT Direct)</option>
+                <option value="PS3">PlayStation 3 (Dongle/BT)</option>
+                <option value="PS2">PlayStation 2 (BlueRetro ESP32)</option>
+            </select>
+            <span id="profileBadge" class="text-[10px] font-black tracking-widest px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">XBOX 360 RF</span>
+        </div>
+
+        <!-- Connection & Settings Controls -->
+        <div class="flex items-center space-x-2">
+            <!-- Hardware Bridge Setup Guide Modal Trigger -->
+            <button id="hwBridgeBtn" class="glass-button px-2.5 py-1.5 rounded-lg text-slate-300 hover:text-white transition flex items-center space-x-1.5 text-xs font-semibold border-emerald-500/30">
+                <i class="fa-solid fa-microchip text-emerald-400"></i>
+                <span class="hidden md:inline">Pont ESP32 RF</span>
+            </button>
+
+            <!-- Haptic Toggle -->
+            <button id="hapticToggle" class="glass-button p-2 rounded-lg text-slate-400 hover:text-white transition flex items-center justify-center w-9 h-9" title="Vibration (Retour Haptique)">
+                <i class="fa-solid fa-mobile-screen-button text-sm"></i>
+            </button>
+
+            <!-- Debug Toggle -->
+            <button id="debugToggle" class="glass-button p-2 rounded-lg text-slate-400 hover:text-white transition flex items-center justify-center w-9 h-9" title="Afficher la Télémétrie">
+                <i class="fa-solid fa-terminal text-sm"></i>
+            </button>
+
+            <!-- Connection Button (BT / WebSockets ESP32) -->
+            <button id="btConnectBtn" class="flex items-center space-x-2 bg-gradient-to-r from-emerald-600 to-xboxGreen hover:from-emerald-500 hover:to-emerald-600 active:scale-95 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-lg shadow-emerald-500/20 transition">
+                <i class="fa-solid fa-tower-broadcast" id="connIcon"></i>
+                <span id="btStatusText">Connecter ESP32 RF</span>
+                <span id="btIndicator" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            </button>
+        </div>
+    </header>
+
+    <!-- SHOULDER BUTTONS (L1/LB, L2/LT, R1/RB, R2/RT) -->
+    <div class="w-full px-6 pt-2 pb-1 flex justify-between items-center z-10 shrink-0">
+        <!-- Left Shoulders -->
+        <div class="flex space-x-2">
+            <button data-key="L2" class="pad-btn glass-button px-4 py-2 rounded-xl text-xs font-bold tracking-wider text-slate-300 active:text-psGlow shadow-md flex flex-col items-center">
+                <span id="label-L2">LT</span>
+                <span class="text-[9px] text-slate-400 font-mono" id="val-L2">0%</span>
+            </button>
+            <button data-key="L1" class="pad-btn glass-button px-5 py-2 rounded-xl text-xs font-bold tracking-wider text-slate-300 active:text-psGlow shadow-md" id="label-L1">
+                LB
+            </button>
+        </div>
+
+        <!-- System Middle Controls -->
+        <div class="flex items-center space-x-3">
+            <button data-key="SHARE" id="label-SHARE" class="pad-btn glass-button px-3 py-1.5 rounded-lg text-[10px] font-bold text-slate-400 tracking-wider">
+                BACK
+            </button>
+            <button data-key="PS" id="btn-CENTER-HOME" class="pad-btn glass-button w-10 h-10 rounded-full flex items-center justify-center text-emerald-400 text-lg border-emerald-500/50 xbox-guide-ring shadow-lg shadow-emerald-500/20">
+                <i class="fa-brands fa-xbox" id="icon-CENTER-HOME"></i>
+            </button>
+            <button data-key="OPTIONS" id="label-OPTIONS" class="pad-btn glass-button px-3 py-1.5 rounded-lg text-[10px] font-bold text-slate-400 tracking-wider">
+                START
+            </button>
+        </div>
+
+        <!-- Right Shoulders -->
+        <div class="flex space-x-2">
+            <button data-key="R1" class="pad-btn glass-button px-5 py-2 rounded-xl text-xs font-bold tracking-wider text-slate-300 active:text-psGlow shadow-md" id="label-R1">
+                RB
+            </button>
+            <button data-key="R2" class="pad-btn glass-button px-4 py-2 rounded-xl text-xs font-bold tracking-wider text-slate-300 active:text-psGlow shadow-md flex flex-col items-center">
+                <span id="label-R2">RT</span>
+                <span class="text-[9px] text-slate-400 font-mono" id="val-R2">0%</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- MAIN GAMEPAD AREA (D-PAD / JOYSTICKS / ACTION BUTTONS) -->
+    <main class="w-full flex-1 px-4 py-2 flex items-center justify-between z-10 relative">
+        
+        <!-- LEFT SIDE: D-PAD & LEFT ANALOG -->
+        <div class="flex items-center space-x-6">
+            <!-- Cross D-PAD -->
+            <div class="relative w-36 h-36 flex items-center justify-center">
+                <div class="w-10 h-10 bg-slate-900/80 rounded-full border border-slate-700/50 absolute z-0"></div>
+                
+                <button data-key="DPAD_UP" class="pad-btn glass-button absolute top-0 w-11 h-13 rounded-t-xl flex items-center justify-center text-slate-300 border-b-0">
+                    <i class="fa-solid fa-caret-up text-lg"></i>
+                </button>
+                <button data-key="DPAD_DOWN" class="pad-btn glass-button absolute bottom-0 w-11 h-13 rounded-b-xl flex items-center justify-center text-slate-300 border-t-0">
+                    <i class="fa-solid fa-caret-down text-lg"></i>
+                </button>
+                <button data-key="DPAD_LEFT" class="pad-btn glass-button absolute left-0 h-11 w-13 rounded-l-xl flex items-center justify-center text-slate-300 border-r-0">
+                    <i class="fa-solid fa-caret-left text-lg"></i>
+                </button>
+                <button data-key="DPAD_RIGHT" class="pad-btn glass-button absolute right-0 h-11 w-13 rounded-r-xl flex items-center justify-center text-slate-300 border-l-0">
+                    <i class="fa-solid fa-caret-right text-lg"></i>
+                </button>
+            </div>
+
+            <!-- LEFT ANALOG JOYSTICK (L3 / LS) -->
+            <div id="joystickLeftZone" class="joystick-base w-32 h-32 rounded-full relative flex items-center justify-center touch-none">
+                <div id="joystickLeftThumb" class="joystick-thumb w-14 h-14 rounded-full absolute flex items-center justify-center text-slate-400 text-xs font-bold pointer-events-none">
+                    <span id="label-L3">LS</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT SIDE: RIGHT ANALOG & ACTION BUTTONS -->
+        <div class="flex items-center space-x-6">
+            <!-- RIGHT ANALOG JOYSTICK (R3 / RS) -->
+            <div id="joystickRightZone" class="joystick-base w-32 h-32 rounded-full relative flex items-center justify-center touch-none">
+                <div id="joystickRightThumb" class="joystick-thumb w-14 h-14 rounded-full absolute flex items-center justify-center text-slate-400 text-xs font-bold pointer-events-none">
+                    <span id="label-R3">RS</span>
+                </div>
+            </div>
+
+            <!-- ACTION BUTTONS (DYNAMIC: XBOX A,B,X,Y / PS TRIANGLE, CIRCLE, CROSS, SQUARE) -->
+            <div class="relative w-36 h-36 flex items-center justify-center">
+                <div class="w-10 h-10 bg-slate-900/80 rounded-full border border-slate-700/50 absolute z-0"></div>
+
+                <!-- TOP BUTTON (Y / TRIANGLE) -->
+                <button data-key="TRIANGLE" id="btn-TOP" class="pad-btn glass-button btn-xbox-y absolute top-0 w-12 h-12 rounded-full flex items-center justify-center text-xl font-black">
+                    <span id="symbol-TOP">Y</span>
+                </button>
+                <!-- RIGHT BUTTON (B / CIRCLE) -->
+                <button data-key="CIRCLE" id="btn-RIGHT" class="pad-btn glass-button btn-xbox-b absolute right-0 w-12 h-12 rounded-full flex items-center justify-center text-xl font-black">
+                    <span id="symbol-RIGHT">B</span>
+                </button>
+                <!-- BOTTOM BUTTON (A / CROSS) -->
+                <button data-key="CROSS" id="btn-BOTTOM" class="pad-btn glass-button btn-xbox-a absolute bottom-0 w-12 h-12 rounded-full flex items-center justify-center text-xl font-black">
+                    <span id="symbol-BOTTOM">A</span>
+                </button>
+                <!-- LEFT BUTTON (X / SQUARE) -->
+                <button data-key="SQUARE" id="btn-LEFT" class="pad-btn glass-button btn-xbox-x absolute left-0 w-12 h-12 rounded-full flex items-center justify-center text-xl font-black">
+                    <span id="symbol-LEFT">X</span>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- HARDWARE BRIDGE SETUP MODAL (ESP32 + RF MODULE XBOX 360) -->
+    <div id="hwBridgeModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+        <div class="glass-panel max-w-2xl w-full rounded-2xl border border-emerald-500/30 p-6 relative overflow-y-auto max-h-[90vh]">
+            <button id="closeHwModal" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+            <div class="flex items-center space-x-3 mb-4">
+                <div class="p-3 bg-emerald-500/20 border border-emerald-500/40 rounded-xl text-emerald-400">
+                    <i class="fa-solid fa-microchip text-2xl"></i>
+                </div>
+                <div>
+                    <h2 class="text-lg font-bold text-white">Schéma du Pont Matériel ESP32 / RF (Xbox 360)</h2>
+                    <p class="text-xs text-slate-400">Comment relier cette Web App à une Xbox 360 sans fil d'origine</p>
+                </div>
+            </div>
+
+            <!-- Architecture Schema -->
+            <div class="bg-slate-900/90 rounded-xl p-4 border border-slate-800 text-xs font-mono space-y-3 mb-4">
+                <div class="text-emerald-400 font-bold border-b border-slate-800 pb-1">
+                    <i class="fa-solid fa-network-wired mr-1"></i> FLUX DE COMMUNICATION RF
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-center">
+                    <div class="p-2 bg-slate-800/60 rounded border border-slate-700">
+                        <span class="text-blue-400 font-bold block">1. Smartphone (Web)</span>
+                        <span class="text-[10px] text-slate-400">Web Bluetooth / WebSocket</span>
+                    </div>
+                    <div class="p-2 bg-emerald-950/60 rounded border border-emerald-500/40">
+                        <span class="text-emerald-400 font-bold block">2. ESP32 + RF Bridge</span>
+                        <span class="text-[10px] text-slate-400">Décodeur de paquets</span>
+                    </div>
+                    <div class="p-2 bg-slate-800/60 rounded border border-slate-700">
+                        <span class="text-emerald-400 font-bold block">3. Xbox 360</span>
+                        <span class="text-[10px] text-slate-400">Ondes RF 2.4 GHz natives</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pin Wiring Guide -->
+            <div class="space-y-2 mb-4 text-xs">
+                <h3 class="font-bold text-slate-200 flex items-center">
+                    <i class="fa-solid fa-plug text-emerald-400 mr-2"></i> Câblage Module RF Xbox 360 <i class="fa-solid fa-arrow-right text-slate-500 mx-2"></i> ESP32
+                </h3>
+                <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-300">
+                    <li class="bg-slate-900/60 p-2 rounded border border-slate-800">
+                        <strong class="text-emerald-400">VCC (3.3V) :</strong> Pin 3.3V ESP32
+                    </li>
+                    <li class="bg-slate-900/60 p-2 rounded border border-slate-800">
+                        <strong class="text-slate-400">GND :</strong> Pin GND ESP32
+                    </li>
+                    <li class="bg-slate-900/60 p-2 rounded border border-slate-800">
+                        <strong class="text-blue-400">DATA (Serial/Sync) :</strong> GPIO 18 (ESP32)
+                    </li>
+                    <li class="bg-slate-900/60 p-2 rounded border border-slate-800">
+                        <strong class="text-yellow-400">CLOCK :</strong> GPIO 19 (ESP32)
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Live Diagnostic Tool -->
+            <div class="bg-slate-900/80 rounded-xl p-3 border border-slate-800">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-xs font-bold text-slate-300 flex items-center">
+                        <i class="fa-solid fa-wave-square text-emerald-400 mr-1.5"></i> Diagnostic RF & Fréquence
+                    </span>
+                    <span class="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/30">
+                        Canal 2.4 GHz : Ch 11
+                    </span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-[11px] font-mono">
+                    <div class="bg-slate-950 p-2 rounded border border-slate-800">
+                        <span class="text-slate-400">Force du Signal (RSSI) :</span>
+                        <span id="rfRssiVal" class="text-emerald-400 font-bold block">-48 dBm (Excellent)</span>
+                    </div>
+                    <div class="bg-slate-950 p-2 rounded border border-slate-800">
+                        <span class="text-slate-400">Trame RF Envoyée :</span>
+                        <span id="rfPacketVal" class="text-yellow-400 font-bold block truncate">00 AA 08 00 00 80</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- DEBUG / INPUT TELEMETRY OVERLAY -->
+    <footer id="debugPanel" class="w-full glass-panel z-20 px-4 py-1.5 border-t border-slate-800 text-[11px] font-mono text-slate-300 flex justify-between items-center shrink-0">
+        <div class="flex items-center space-x-4 overflow-x-auto">
+            <span><strong>L Stick:</strong> <span id="telemetryLX" class="text-emerald-400">0.00</span>, <span id="telemetryLY" class="text-emerald-400">0.00</span></span>
+            <span><strong>R Stick:</strong> <span id="telemetryRX" class="text-yellow-400">0.00</span>, <span id="telemetryRY" class="text-yellow-400">0.00</span></span>
+            <span class="truncate"><strong>Bouton:</strong> <span id="telemetryKeys" class="text-emerald-400">Aucun</span></span>
+        </div>
+        <div class="text-[10px] text-slate-500 hidden sm:block font-mono">
+            Mode : <span id="telemetryModeText" class="text-emerald-400 font-bold">Xbox 360 RF Bridge</span>
+        </div>
+    </footer>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // Gamepad State Management
+        const state = {
+            consoleProfile: 'XBOX360',
+            connected: false,
+            hapticsEnabled: true,
+            debugVisible: true,
+            pressedButtons: new Set(),
+            sticks: {
+                LX: 0, LY: 0,
+                RX: 0, RY: 0
+            },
+            triggers: {
+                L2: 0,
+                R2: 0
+            }
+        };
+
+        // DOM Elements
+        const btConnectBtn = document.getElementById('btConnectBtn');
+        const btStatusText = document.getElementById('btStatusText');
+        const btIndicator = document.getElementById('btIndicator');
+        const connIcon = document.getElementById('connIcon');
+        const consoleSelect = document.getElementById('consoleSelect');
+        const profileBadge = document.getElementById('profileBadge');
+        const consoleIcon = document.getElementById('consoleIcon');
+        const hapticToggle = document.getElementById('hapticToggle');
+        const debugToggle = document.getElementById('debugToggle');
+        const debugPanel = document.getElementById('debugPanel');
+        const hwBridgeBtn = document.getElementById('hwBridgeBtn');
+        const hwBridgeModal = document.getElementById('hwBridgeModal');
+        const closeHwModal = document.getElementById('closeHwModal');
+
+        // Dynamic Label DOM Elements
+        const labelL1 = document.getElementById('label-L1');
+        const labelL2 = document.getElementById('label-L2');
+        const labelR1 = document.getElementById('label-R1');
+        const labelR2 = document.getElementById('label-R2');
+        const labelL3 = document.getElementById('label-L3');
+        const labelR3 = document.getElementById('label-R3');
+        const labelShare = document.getElementById('label-SHARE');
+        const labelOptions = document.getElementById('label-OPTIONS');
+        const btnCenterHome = document.getElementById('btn-CENTER-HOME');
+        const iconCenterHome = document.getElementById('icon-CENTER-HOME');
+
+        // Action Buttons
+        const btnTop = document.getElementById('btn-TOP');
+        const btnRight = document.getElementById('btn-RIGHT');
+        const btnBottom = document.getElementById('btn-BOTTOM');
+        const btnLeft = document.getElementById('btn-LEFT');
+
+        const symbolTop = document.getElementById('symbol-TOP');
+        const symbolRight = document.getElementById('symbol-RIGHT');
+        const symbolBottom = document.getElementById('symbol-BOTTOM');
+        const symbolLeft = document.getElementById('symbol-LEFT');
+
+        // Telemetry DOM
+        const telemetryLX = document.getElementById('telemetryLX');
+        const telemetryLY = document.getElementById('telemetryLY');
+        const telemetryRX = document.getElementById('telemetryRX');
+        const telemetryRY = document.getElementById('telemetryRY');
+        const telemetryKeys = document.getElementById('telemetryKeys');
+        const telemetryModeText = document.getElementById('telemetryModeText');
+        const valL2 = document.getElementById('val-L2');
+        const valR2 = document.getElementById('val-R2');
+        const rfPacketVal = document.getElementById('rfPacketVal');
+
+        // Ambient Orbs
+        const ambientOrb1 = document.getElementById('ambientOrb1');
+        const ambientOrb2 = document.getElementById('ambientOrb2');
+
+        // 1. Haptics & Vibration Helper
+        function triggerHaptic(duration = 20) {
+            if (state.hapticsEnabled && navigator.vibrate) {
+                navigator.vibrate(duration);
+            }
+        }
+
+        // 2. Dynamic UI Switching based on Console Profile
+        function applyConsoleTheme(profile) {
+            state.consoleProfile = profile;
+
+            if (profile === 'XBOX360') {
+                // Xbox 360 Mode UI
+                profileBadge.textContent = 'XBOX 360 RF';
+                profileBadge.className = 'text-[10px] font-black tracking-widest px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40';
+                
+                consoleIcon.className = 'fa-brands fa-xbox text-emerald-400 text-lg transition-colors';
+                btStatusText.textContent = state.connected ? 'ESP32 Connecté' : 'Connecter ESP32 RF';
+                connIcon.className = 'fa-solid fa-tower-broadcast';
+
+                // Shoulder & Center Labels
+                labelL1.textContent = 'LB';
+                labelL2.textContent = 'LT';
+                labelR1.textContent = 'RB';
+                labelR2.textContent = 'RT';
+                labelL3.textContent = 'LS';
+                labelR3.textContent = 'RS';
+                labelShare.textContent = 'BACK';
+                labelOptions.textContent = 'START';
+
+                // Home Guide Button
+                iconCenterHome.className = 'fa-brands fa-xbox';
+                btnCenterHome.className = 'pad-btn glass-button w-10 h-10 rounded-full flex items-center justify-center text-emerald-400 text-lg border-emerald-500/50 xbox-guide-ring shadow-lg shadow-emerald-500/20';
+
+                // Action Buttons styling (A, B, X, Y)
+                btnTop.className = 'pad-btn glass-button btn-xbox-y absolute top-0 w-12 h-12 rounded-full flex items-center justify-center text-xl font-black';
+                btnRight.className = 'pad-btn glass-button btn-xbox-b absolute right-0 w-12 h-12 rounded-full flex items-center justify-center text-xl font-black';
+                btnBottom.className = 'pad-btn glass-button btn-xbox-a absolute bottom-0 w-12 h-12 rounded-full flex items-center justify-center text-xl font-black';
+                btnLeft.className = 'pad-btn glass-button btn-xbox-x absolute left-0 w-12 h-12 rounded-full flex items-center justify-center text-xl font-black';
+
+                symbolTop.textContent = 'Y';
+                symbolRight.textContent = 'B';
+                symbolBottom.textContent = 'A';
+                symbolLeft.textContent = 'X';
+
+                // Background Glow
+                ambientOrb1.className = 'absolute top-1/4 left-1/4 w-96 h-96 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none transition-all duration-500';
+                ambientOrb2.className = 'absolute bottom-1/4 right-1/4 w-96 h-96 bg-green-600/10 rounded-full blur-3xl pointer-events-none transition-all duration-500';
+
+                telemetryModeText.textContent = 'Xbox 360 RF Bridge';
+                telemetryModeText.className = 'text-emerald-400 font-bold';
+            } else {
+                // PlayStation Modes UI (PS2, PS3, PS4)
+                profileBadge.textContent = `${profile} ${profile === 'PS2' ? 'RETRO' : 'DUALSHOCK'}`;
+                profileBadge.className = 'text-[10px] font-black tracking-widest px-2 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/40';
+
+                consoleIcon.className = 'fa-solid fa-gamepad text-psNeon text-lg transition-colors';
+                btStatusText.textContent = state.connected ? 'BT Connecté' : 'Connecter BT';
+                connIcon.className = 'fa-solid fa-bluetooth';
+
+                // Shoulder & Center Labels
+                labelL1.textContent = 'L1';
+                labelL2.textContent = 'L2';
+                labelR1.textContent = 'R1';
+                labelR2.textContent = 'R2';
+                labelL3.textContent = 'L3';
+                labelR3.textContent = 'R3';
+                labelShare.textContent = profile === 'PS4' ? 'SHARE' : 'SELECT';
+                labelOptions.textContent = profile === 'PS4' ? 'OPTIONS' : 'START';
+
+                // Home Button
+                iconCenterHome.className = 'fa-brands fa-playstation';
+                btnCenterHome.className = 'pad-btn glass-button w-10 h-10 rounded-full flex items-center justify-center text-psNeon text-lg border-psNeon/40 shadow-lg shadow-blue-500/10';
+
+                // Action Buttons styling (Triangle, Circle, Cross, Square)
+                btnTop.className = 'pad-btn glass-button btn-ps-triangle absolute top-0 w-12 h-12 rounded-full flex items-center justify-center text-xl font-black';
+                btnRight.className = 'pad-btn glass-button btn-ps-circle absolute right-0 w-12 h-12 rounded-full flex items-center justify-center text-xl font-black';
+                btnBottom.className = 'pad-btn glass-button btn-ps-cross absolute bottom-0 w-12 h-12 rounded-full flex items-center justify-center text-xl font-black';
+                btnLeft.className = 'pad-btn glass-button btn-ps-square absolute left-0 w-12 h-12 rounded-full flex items-center justify-center text-xl font-black';
+
+                symbolTop.innerHTML = '<i class="fa-regular fa-clone transform rotate-45 text-base"></i>';
+                symbolRight.innerHTML = '<i class="fa-regular fa-circle text-base"></i>';
+                symbolBottom.innerHTML = '<i class="fa-solid fa-xmark text-lg"></i>';
+                symbolLeft.innerHTML = '<i class="fa-regular fa-square text-base"></i>';
+
+                // Background Glow
+                ambientOrb1.className = 'absolute top-1/4 left-1/4 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none transition-all duration-500';
+                ambientOrb2.className = 'absolute bottom-1/4 right-1/4 w-96 h-96 bg-purple-600/10 rounded-full blur-3xl pointer-events-none transition-all duration-500';
+
+                telemetryModeText.textContent = `${profile} Bluetooth HID`;
+                telemetryModeText.className = 'text-blue-400 font-bold';
+            }
+        }
+
+        consoleSelect.addEventListener('change', (e) => {
+            applyConsoleTheme(e.target.value);
+            triggerHaptic(40);
+        });
+
+        // Modal Controls
+        hwBridgeBtn.addEventListener('click', () => hwBridgeModal.classList.remove('hidden'));
+        closeHwModal.addEventListener('click', () => hwBridgeModal.classList.add('hidden'));
+
+        // 3. Connection Handler (Vrai WebSocket vers PC)
+        let ws = null;
+        let sendLoop = null;
+        // Sur le même PC : 127.0.0.1 | Depuis un téléphone en Wi-Fi : remplace par l'IP locale du PC (ex: 192.168.1.25)
+        const WS_URL = 'ws://192.168.1.104:8765';
+
+        function sendState() {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    profile: state.consoleProfile,
+                    buttons: Array.from(state.pressedButtons),
+                    sticks: state.sticks,
+                    triggers: state.triggers
+                }));
+            }
+        }
+
+        function setConnectionState(connected, label = '') {
+            if (connected) {
+                btStatusText.textContent = label || 'Connecté';
+                btIndicator.className = 'w-2 h-2 rounded-full bg-emerald-400';
+            } else {
+                btStatusText.textContent = 'Déconnecté';
+                btIndicator.className = 'w-2 h-2 rounded-full bg-slate-500';
+        }
+    }
+
+        btConnectBtn.addEventListener('click', () => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.close();
+                return;
+            }
+
+            btStatusText.textContent = 'Connexion...';
+            btIndicator.className = 'w-2 h-2 rounded-full bg-yellow-400 animate-ping';
+
+            ws = new WebSocket(WS_URL);
+
+            ws.onopen = () => {
+                setConnectionState(true, 'PC WebSocket');
+                // Envoi continu ~60 fois par seconde
+                sendLoop = setInterval(sendState, 16);
+            };
+
+            ws.onclose = () => {
+                clearInterval(sendLoop);
+                setConnectionState(false);
+                ws = null;
+            };
+
+            ws.onerror = () => {
+                btStatusText.textContent = 'Erreur WS';
+                btIndicator.className = 'w-2 h-2 rounded-full bg-red-500';
+            };
+        });
+
+        // 4. Toggle Settings
+        hapticToggle.addEventListener('click', () => {
+            state.hapticsEnabled = !state.hapticsEnabled;
+            hapticToggle.classList.toggle('text-psGlow', state.hapticsEnabled);
+            hapticToggle.classList.toggle('text-slate-400', !state.hapticsEnabled);
+            if (state.hapticsEnabled) triggerHaptic(30);
+        });
+
+        debugToggle.addEventListener('click', () => {
+            state.debugVisible = !state.debugVisible;
+            debugPanel.classList.toggle('hidden', !state.debugVisible);
+        });
+
+        // 5. Button Press Handlers
+        const buttons = document.querySelectorAll('.pad-btn');
+
+        buttons.forEach(btn => {
+            const key = btn.getAttribute('data-key');
+
+            const pressDown = (e) => {
+                e.preventDefault();
+                if (!state.pressedButtons.has(key)) {
+                    state.pressedButtons.add(key);
+                    btn.classList.add('active');
+                    triggerHaptic(15);
+                    
+                    if (key === 'L2') { state.triggers.L2 = 1.0; valL2.textContent = '100%'; }
+                    if (key === 'R2') { state.triggers.R2 = 1.0; valR2.textContent = '100%'; }
+
+                    updateTelemetry();
+                }
+            };
+
+            const pressUp = (e) => {
+                e.preventDefault();
+                if (state.pressedButtons.has(key)) {
+                    state.pressedButtons.delete(key);
+                    btn.classList.remove('active');
+                    
+                    if (key === 'L2') { state.triggers.L2 = 0; valL2.textContent = '0%'; }
+                    if (key === 'R2') { state.triggers.R2 = 0; valR2.textContent = '0%'; }
+
+                    updateTelemetry();
+                }
+            };
+
+            btn.addEventListener('touchstart', pressDown, { passive: false });
+            btn.addEventListener('touchend', pressUp, { passive: false });
+            btn.addEventListener('mousedown', pressDown);
+            btn.addEventListener('mouseup', pressUp);
+            btn.addEventListener('mouseleave', pressUp);
+        });
+
+        // 6. Analog Joystick Touch Logic
+        function setupJoystick(zoneId, thumbId, axisXKey, axisYKey) {
+            const zone = document.getElementById(zoneId);
+            const thumb = document.getElementById(thumbId);
+            let activeTouchId = null;
+
+            const maxDistance = zone.clientWidth / 2 - 15;
+
+            function handleMove(clientX, clientY) {
+                const rect = zone.getBoundingClientRect();
+                const centerX = rect.left + rect.width / 2;
+                const centerY = rect.top + rect.height / 2;
+
+                let deltaX = clientX - centerX;
+                let deltaY = clientY - centerY;
+
+                const distance = Math.hypot(deltaX, deltaY);
+
+                if (distance > maxDistance) {
+                    const angle = Math.atan2(deltaY, deltaX);
+                    deltaX = Math.cos(angle) * maxDistance;
+                    deltaY = Math.sin(angle) * maxDistance;
+                }
+
+                thumb.style.transform = `translate(${deltaX}px, ${deltaY}px)`;
+
+                state.sticks[axisXKey] = parseFloat((deltaX / maxDistance).toFixed(2));
+                state.sticks[axisYKey] = parseFloat((deltaY / maxDistance).toFixed(2));
+
+                updateTelemetry();
+            }
+
+            function resetJoystick() {
+                thumb.style.transform = `translate(0px, 0px)`;
+                state.sticks[axisXKey] = 0;
+                state.sticks[axisYKey] = 0;
+                activeTouchId = null;
+                updateTelemetry();
+            }
+
+            zone.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                if (activeTouchId === null) {
+                    const touch = e.changedTouches[0];
+                    activeTouchId = touch.identifier;
+                    handleMove(touch.clientX, touch.clientY);
+                    triggerHaptic(10);
+                }
+            }, { passive: false });
+
+            window.addEventListener('touchmove', (e) => {
+                if (activeTouchId !== null) {
+                    for (let i = 0; i < e.changedTouches.length; i++) {
+                        if (e.changedTouches[i].identifier === activeTouchId) {
+                            handleMove(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+                            break;
+                        }
+                    }
+                }
+            }, { passive: false });
+
+            window.addEventListener('touchend', (e) => {
+                if (activeTouchId !== null) {
+                    for (let i = 0; i < e.changedTouches.length; i++) {
+                        if (e.changedTouches[i].identifier === activeTouchId) {
+                            resetJoystick();
+                            break;
+                        }
+                    }
+                }
+            });
+
+            let isMouseDown = false;
+            zone.addEventListener('mousedown', (e) => {
+                isMouseDown = true;
+                handleMove(e.clientX, e.clientY);
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (isMouseDown) handleMove(e.clientX, e.clientY);
+            });
+
+            window.addEventListener('mouseup', () => {
+                if (isMouseDown) {
+                    isMouseDown = false;
+                    resetJoystick();
+                }
+            });
+        }
+
+        setupJoystick('joystickLeftZone', 'joystickLeftThumb', 'LX', 'LY');
+        setupJoystick('joystickRightZone', 'joystickRightThumb', 'RX', 'RY');
+
+        // 7. Telemetry & Hardware Packet Simulation
+        function updateTelemetry() {
+            telemetryLX.textContent = state.sticks.LX.toFixed(2);
+            telemetryLY.textContent = state.sticks.LY.toFixed(2);
+            telemetryRX.textContent = state.sticks.RX.toFixed(2);
+            telemetryRY.textContent = state.sticks.RY.toFixed(2);
+
+            const activeArray = Array.from(state.pressedButtons);
+            
+            // Map keys for display depending on profile
+            const mappedKeys = activeArray.map(k => {
+                if (state.consoleProfile === 'XBOX360') {
+                    if (k === 'CROSS') return 'A';
+                    if (k === 'CIRCLE') return 'B';
+                    if (k === 'SQUARE') return 'X';
+                    if (k === 'TRIANGLE') return 'Y';
+                    if (k === 'L1') return 'LB';
+                    if (k === 'R1') return 'RB';
+                    if (k === 'L2') return 'LT';
+                    if (k === 'R2') return 'RT';
+                    if (k === 'SHARE') return 'BACK';
+                    if (k === 'OPTIONS') return 'START';
+                    if (k === 'PS') return 'XBOX GUIDE';
+                }
+                return k;
+            });
+
+            telemetryKeys.textContent = mappedKeys.length > 0 ? mappedKeys.join(', ') : 'Aucun';
+
+            // Generate Xbox 360 RF hex payload packet sample for telemetry
+            if (rfPacketVal) {
+                const hexLX = Math.round((state.sticks.LX + 1) * 127).toString(16).padStart(2, '0');
+                const hexLY = Math.round((state.sticks.LY + 1) * 127).toString(16).padStart(2, '0');
+                const hexBtns = activeArray.length > 0 ? '80' : '00';
+                rfPacketVal.textContent = `00 AA ${hexBtns} ${hexLX} ${hexLY} FF`;
+            }
+        }
+
+        // Initialize Default Theme
+        applyConsoleTheme('XBOX360');
+    </script>
+</body>
+</html>
